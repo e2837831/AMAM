@@ -55,7 +55,6 @@ main{max-width:900px;margin:0 auto;padding:0 20px 70px}
 #closeGame:hover{background:#7c3aed;transform:scale(1.05)}
 body.game-open{overflow:hidden}
 </style>
-<script src="https://cdn.jsdelivr.net/npm/counterapi/dist/counter.browser.min.js"></script>
 </head>
 <body>
 <header>
@@ -74,7 +73,7 @@ body.game-open{overflow:hidden}
     <article class="reason"><button aria-expanded="false"><span><span class="num">05</span> Там общение с друзьями</span><span class="plus">+</span></button><div class="answer">Для многих компьютер — способ поддерживать связь, вместе играть и общаться. Резкое отключение может оборвать важные договорённости.</div></article>
     <article class="reason"><button aria-expanded="false"><span><span class="num">06</span> Доверие важнее наказания</span><span class="plus">+</span></button><div class="answer">Когда с Эдуардом разговаривают и дают возможность проявить ответственность, это помогает выстроить доверие и договориться о понятных правилах.</div></article>
     <article class="reason"><button aria-expanded="false"><span><span class="num">07</span> Компьютер заслужил спокойствие 😎</span><span class="plus">+</span></button><div class="answer">И наконец, компьютер просто хочет мирно выполнять свою работу. Пусть у него и у Эдуарда будет хороший день!</div></article>
-    <article class="reason" id="gameReason"><button id="openGame" aria-expanded="false"><span><span class="num">08</span> Потому что он сделал эту игру 🎮</span><span class="plus">↗</span></button><div class="answer">Эта игра — отдельный повод оставить компьютер Эдуарду. Нажми на карточку, чтобы запустить «МКАД на семёрке» на весь экран!</div></article>
+    <article class="reason" id="gameReason"><button id="openGame" aria-expanded="false"><span><span class="num">08</span> Потому что он сделал зимний МКАД 🎮</span><span class="plus">↗</span></button><div class="answer">Эта игра — отдельный повод оставить компьютер Эдуарду. Нажми на карточку, чтобы запустить зимний МКАД на ВАЗ-2107 на весь экран!</div></article>
     <article class="reason"><button aria-expanded="false"><span><span class="num">09</span> Потому что он уже 3 года занимается боксом 🥊</span><span class="plus">+</span></button><div class="answer">Я уже 3 года занимаюсь боксом, поэтому могу дать отпор за свой компьютер! 🥊💻 Но даже чемпион сначала выбирает разговор и спокойную договорённость, а не драку.</div></article>
   </section>
   <div class="action">
@@ -95,16 +94,12 @@ document.querySelectorAll('.reason button').forEach(button=>button.addEventListe
  const card=button.parentElement; const open=card.classList.toggle('open');
  button.setAttribute('aria-expanded',String(open));
 }));
-// Для общего счётчика создай CounterAPI workspace и токен с правами Read + Write.
-// Вставь сюда workspace и токен из своего кабинета CounterAPI.
-const COUNTER_WORKSPACE = "Эдуард's Workspace";
-const COUNTER_TOKEN = "ut_vmTUoYDdQLOPfuu6ajXTIZoEhScZtPkVwdSBCT1L";
-const COUNTER_NAME = 'eduard-computer-protectors';
+// Общий счётчик работает через Cloudflare Worker. Секретный токен хранится только в Cloudflare.
+const COUNTER_WORKER_URL = 'PASTE_CLOUDFLARE_WORKER_URL_HERE';
 const countEl=document.getElementById('count');
 const statusEl=document.getElementById('countStatus');
 const supportButton=document.getElementById('support');
-const votedKey='eduard-support-voted-v1';
-let counterClient=null;
+const votedKey='eduard-support-voted-v2';
 let alreadyVoted=localStorage.getItem(votedKey)==='yes';
 if(alreadyVoted){
   supportButton.disabled=true;
@@ -113,9 +108,7 @@ if(alreadyVoted){
 function playPurchaseChime(){
   try{
     const AudioCtx=window.AudioContext||window.webkitAudioContext;
-    const ctx=new AudioCtx();
-    const now=ctx.currentTime;
-    // Короткий оригинальный двухнотный цифровой сигнал в духе звука подтверждения покупки.
+    const ctx=new AudioCtx(); const now=ctx.currentTime;
     [[659.25,0,0.16],[987.77,0.12,0.23],[1318.51,0.25,0.28]].forEach(([freq,delay,duration])=>{
       const osc=ctx.createOscillator(); const gain=ctx.createGain();
       osc.type='sine'; osc.frequency.setValueAtTime(freq,now+delay);
@@ -126,50 +119,47 @@ function playPurchaseChime(){
       osc.start(now+delay); osc.stop(now+delay+duration+0.02);
     });
     setTimeout(()=>ctx.close(),900);
-  }catch(e){/* звук может быть недоступен в некоторых браузерах */}
+  }catch(e){}
+}
+async function callSharedCounter(path, method='GET'){
+  if(COUNTER_WORKER_URL==='PASTE_CLOUDFLARE_WORKER_URL_HERE') throw new Error('Worker URL is not set');
+  const response=await fetch(COUNTER_WORKER_URL.replace(/\/$/, '')+path,{method,headers:method==='POST'?{'Content-Type':'application/json'}:undefined,body:method==='POST'?'{}':undefined,cache:'no-store'});
+  const data=await response.json();
+  if(!response.ok) throw new Error(data.error||'Counter request failed');
+  return data;
 }
 async function loadSharedCounter(){
-  if(COUNTER_WORKSPACE==='PASTE_WORKSPACE_HERE'||COUNTER_TOKEN==='PASTE_READ_WRITE_TOKEN_HERE'){
-    countEl.textContent='—';
-    statusEl.textContent='Общий онлайн-счётчик ещё не подключён — нужны настройки CounterAPI.';
-    return;
-  }
   try{
-    counterClient=new Counter({workspace:COUNTER_WORKSPACE,accessToken:COUNTER_TOKEN});
-    const result=await counterClient.get(COUNTER_NAME);
-    countEl.textContent=result.value;
-    statusEl.textContent='Счётчик общий для всех посетителей сайта 🌍';
+    const result=await callSharedCounter('/count');
+    countEl.textContent=result.value ?? '—';
+    statusEl.textContent='Общий счётчик для всех посетителей 🌍';
   }catch(error){
     countEl.textContent='—';
-    statusEl.textContent='Не удалось загрузить онлайн-счётчик. Проверь настройки API.';
+    statusEl.textContent='Онлайн-счётчик пока не подключён. Проверь адрес Cloudflare Worker.';
   }
 }
 supportButton.addEventListener('click',async()=>{
   if(alreadyVoted)return;
-  // Мгновенно блокируем повторное нажатие в этом браузере.
   alreadyVoted=true;
   localStorage.setItem(votedKey,'yes');
   supportButton.disabled=true;
   supportButton.textContent='❤️ ТЫ УЖЕ ЗАЩИТИЛ КОМПЬЮТЕР';
   playPurchaseChime();
-  if(!counterClient){
-    statusEl.textContent='Нажатие сохранено на этом устройстве, но общий счётчик пока не подключён.';
-    return;
-  }
   try{
-    const result=await counterClient.up(COUNTER_NAME);
-    countEl.textContent=result.value;
-    statusEl.textContent='Твой голос учтён! Счётчик обновится у всех посетителей 🌍';
+    const result=await callSharedCounter('/vote','POST');
+    countEl.textContent=result.value ?? '✓';
+    statusEl.textContent='Твой голос учтён! Спасибо за поддержку 💜';
   }catch(error){
-    // Если запрос не прошёл, разрешаем попробовать ещё раз.
     alreadyVoted=false;
     localStorage.removeItem(votedKey);
     supportButton.disabled=false;
     supportButton.textContent='🎮 ЗАЩИТИТЬ КОМПЬЮТЕР ЭДУАРДА';
-    statusEl.textContent='Не получилось отправить голос. Проверь интернет и попробуй ещё раз.';
+    statusEl.textContent='Не удалось отправить голос. Проверь подключение и попробуй ещё раз.';
   }
 });
 loadSharedCounter();
+// Обновляем число периодически, чтобы посетители видели свежий общий результат.
+setInterval(loadSharedCounter,20000);
 
 const gameLayer=document.getElementById('gameLayer');
 const gameFrame=document.getElementById('gameFrame');
