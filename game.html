@@ -1,0 +1,172 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<title>Зимний МКАД — ВАЗ-2107 Drift Edition</title>
+<style>
+:root{color-scheme:dark}*{box-sizing:border-box}html,body{height:100%;margin:0;overflow:hidden;background:#a9c5d8;touch-action:none;user-select:none;-webkit-user-select:none;font-family:Arial,sans-serif;color:#fff}canvas{display:block;position:fixed;inset:0;width:100%;height:100%}
+#hud{position:fixed;z-index:3;left:12px;top:calc(env(safe-area-inset-top,0px) + 10px);padding:10px 15px;border:1px solid #ffffff80;border-radius:16px;background:linear-gradient(135deg,#101d30dd,#263b51bb);box-shadow:0 8px 28px #07111c66;backdrop-filter:blur(8px)}#sp{font-size:clamp(30px,7vw,46px);font-weight:900;letter-spacing:-2px}#hud small{font-size:12px;color:#dcecff}.hudline{display:flex;gap:12px;align-items:baseline}.pad{position:fixed;z-index:4;bottom:calc(env(safe-area-inset-bottom,0px) + 14px);display:flex;gap:10px}#pl{left:12px}#pr{right:12px}.b{width:clamp(58px,15vw,82px);height:72px;border:1px solid #ffffffa8;border-radius:18px;background:linear-gradient(145deg,#26394dcc,#101c2ddd);box-shadow:0 5px 16px #0006;color:#fff;font:700 14px Arial;display:flex;align-items:center;justify-content:center;text-align:center;touch-action:none}.b.on{filter:brightness(1.7);transform:scale(.96)}#g{background:linear-gradient(145deg,#15834b,#07512e)}#b{background:linear-gradient(145deg,#bd3333,#721919)}#hb{background:linear-gradient(145deg,#c17b16,#70400b);width:clamp(66px,17vw,90px)}
+#ov{position:fixed;z-index:5;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;background:linear-gradient(180deg,#07152599,#071525dd);text-align:center;padding:24px;backdrop-filter:blur(5px)}#ov h1{margin:0;font-size:clamp(28px,7vw,48px);text-shadow:0 4px 20px #000;padding:0 10px}#ov p{margin:0;font-size:16px;line-height:1.5;max-width:480px;color:#e3efff}#ov button{font:800 19px Arial;padding:15px 28px;border-radius:15px;border:1px solid #ffffff;background:linear-gradient(135deg,#e33e42,#9e171e);color:#fff;box-shadow:0 8px 30px #0007}#ov .hint{font-size:12px;color:#c5d9ee;line-height:1.6}
+#sound{position:fixed;z-index:4;right:12px;top:calc(env(safe-area-inset-top,0px) + 12px);border:1px solid #ffffff99;border-radius:12px;background:#102238cc;color:#fff;padding:9px 12px;font-weight:700}
+#drift{position:fixed;z-index:3;right:14px;top:86px;padding:8px 12px;border-radius:12px;background:#111b2cbb;border:1px solid #ffffff55;font-weight:900;color:#ffd27b;opacity:0;transition:opacity .15s}
+@media(min-width:800px){.b{width:86px;height:76px;font-size:15px}#hb{width:110px}}
+</style>
+</head>
+<body>
+<div id="hud"><div class="hudline"><span id="sp">0</span><small>КМ/Ч</small></div><small>Пробег: <b id="km">0.0</b> км · рекорд: <b id="bs">0.0</b> км</small></div>
+<button id="sound">🔊 Звук: ВКЛ</button><div id="drift">❄ ДРИФТ!</div>
+<div class="pad" id="pl"><div class="b" data-k="l">◀<br>ВЛЕВО</div><div class="b" data-k="r">▶<br>ВПРАВО</div></div>
+<div class="pad" id="pr"><div class="b" id="hb" data-k="h">РУЧНИК<br>SPACE</div><div class="b" id="b" data-k="b">ТОРМОЗ</div><div class="b" id="g" data-k="g">ГАЗ</div></div>
+<div id="ov"><h1>❄️ Зимний МКАД: ВАЗ-2107</h1><p>Две полосы в твоём направлении, зимняя трасса, трафик и управляемый занос. Разгоняйся, обходи машины и жми ручник для дрифта!</p><button id="go">ЗАВЕСТИ ДВИГАТЕЛЬ</button><div class="hint">A / D или ← / → — руль · W / ↑ — газ · S / ↓ — тормоз · ПРОБЕЛ — ручник</div></div>
+<script>
+function loadThree(urls) {
+  return new Promise((resolve, reject) => {
+    const next = () => {
+      if (!urls.length) return reject(new Error("Не удалось загрузить Three.js"));
+      const script = document.createElement("script");
+      script.src = urls.shift();
+      script.onload = resolve;
+      script.onerror = () => { script.remove(); next(); };
+      document.head.appendChild(script);
+    };
+    next();
+  });
+}
+loadThree([
+  "https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js",
+  "https://cdn.jsdelivr.net/npm/three@0.128.0/build/three.min.js"
+]).then(() => {
+(()=>{
+
+const $=id=>document.getElementById(id);
+const renderer=new THREE.WebGLRenderer({antialias:true,powerPreference:'high-performance'});
+renderer.setPixelRatio(Math.min(devicePixelRatio,2));renderer.outputEncoding=THREE.sRGBEncoding;renderer.toneMapping=THREE.ACESFilmicToneMapping;renderer.toneMappingExposure=1.18;document.body.prepend(renderer.domElement);
+const scene=new THREE.Scene();scene.background=new THREE.Color(0xa9c8df);scene.fog=new THREE.Fog(0xc5d8e6,85,330);
+const camera=new THREE.PerspectiveCamera(64,1,.1,700);
+scene.add(new THREE.HemisphereLight(0xeaf6ff,0x596b7b,1.45));
+const sun=new THREE.DirectionalLight(0xfff5e5,1.6);sun.position.set(-35,55,25);scene.add(sun);
+const fill=new THREE.DirectionalLight(0xa8cfff,.5);fill.position.set(30,18,-40);scene.add(fill);
+const mat=(c,rough=.8,metal=0)=>new THREE.MeshStandardMaterial({color:c,roughness:rough,metalness:metal});
+const snow=mat(0xf0f5f8),snowShade=mat(0xd5e1e9),asphalt=mat(0x333b45,.95),lane=mat(0xf8f8ed),dark=mat(0x111820,.45),chrome=mat(0xc9d2d9,.22,.85),glass=mat(0x183244,.16,.48),rubber=mat(0x101419),pine=mat(0x174332),pine2=mat(0x235943),bodyMat=mat(0x50104f,.22,.58),bodyDark=mat(0x260d2b,.3,.45),lamp=new THREE.MeshStandardMaterial({color:0xfff2d5,emissive:0xffd98a,emissiveIntensity:1.8}),tail=new THREE.MeshStandardMaterial({color:0xe51e30,emissive:0x9d0717,emissiveIntensity:.8});
+const box=(w,h,d,m,x,y,z,parent=scene)=>{const o=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),m);o.position.set(x,y,z);parent.add(o);return o};
+const cyl=(r1,r2,h,m,x,y,z,parent=scene,seg=24)=>{const o=new THREE.Mesh(new THREE.CylinderGeometry(r1,r2,h,seg),m);o.position.set(x,y,z);parent.add(o);return o};
+function resize(){renderer.setSize(innerWidth,innerHeight);camera.aspect=innerWidth/innerHeight;camera.fov=innerWidth<700?76:62;camera.updateProjectionMatrix()}addEventListener('resize',resize);resize();
+// Two-lane one-way road: traffic and player travel in the same direction.
+box(700,.2,1100,snow,0,-.22,-380);box(12,.22,1100,asphalt,0,-.08,-380);
+box(.18,.035,1100,lane,0,.055,-380);
+box(.18,.025,1100,lane,-5.85,.05,-380);box(.18,.025,1100,lane,5.85,.05,-380);
+const moving=[];function wrap(o,z,len){o.position.z=z;moving.push({o,len})}
+for(let i=0;i<42;i++)wrap(box(.13,.035,5,lane,0,.07,0),-i*12,504);
+for(let side of [-1,1]){box(.25,.55,1100,chrome,side*6.8,.38,-380);for(let i=0;i<56;i++){let p=box(.25,.32,.22,mat(0xe74a42),side*6.8,.75,0);wrap(p,-i*9,504)}}
+const scenery=[];
+for(let i=0;i<72;i++){const g=new THREE.Group();cyl(.13,.22,2.4,mat(0x594638),0,1.2,0,g,8);for(let j=0;j<4;j++){let h=3.2-j*.45;let cone=new THREE.Mesh(new THREE.ConeGeometry(1.5-j*.22,h,9),j%2?pine2:pine);cone.position.y=2.1+j*.68;g.add(cone);let cap=new THREE.Mesh(new THREE.ConeGeometry(1.48-j*.22,h*.88,9),snow);cap.position.set(0,2.2+j*.68,.03);g.add(cap)}g.position.set((i%2?1:-1)*(12+Math.random()*38),0,-i*12-20);scene.add(g);wrap(g,g.position.z,864)}
+for(let i=0;i<22;i++){const h=12+Math.random()*24;const b=box(10,h,12,mat(i%2?0x7d8992:0x9ca9b1),(i%2?1:-1)*(42+Math.random()*30),h/2,-i*38-50);const roof=box(10.5,.8,12.5,snow,b.position.x,h+.2,b.position.z);wrap(b,b.position.z,900);wrap(roof,b.position.z,900)}
+// Snow particles
+const flakeCount=1100,flakeGeo=new THREE.BufferGeometry(),flakePos=new Float32Array(flakeCount*3);
+for(let i=0;i<flakeCount;i++){flakePos[i*3]=(Math.random()-.5)*70;flakePos[i*3+1]=Math.random()*35;flakePos[i*3+2]=-Math.random()*190}
+flakeGeo.setAttribute('position',new THREE.BufferAttribute(flakePos,3));const flakes=new THREE.Points(flakeGeo,new THREE.PointsMaterial({color:0xffffff,size:.16,transparent:true,opacity:.88}));scene.add(flakes);
+// More elaborate classic VAZ-2107
+function makePlayer(){
+ const g=new THREE.Group();
+ box(2.12,.48,4.62,bodyMat,0,.82,0,g);box(2.02,.28,3.55,bodyMat,0,1.08,.04,g);
+ box(1.78,.74,2.12,bodyMat,0,1.48,-.02,g);box(1.69,.61,1.94,glass,0,1.51,-.04,g);
+ box(1.83,.11,2.22,bodyMat,0,1.89,-.02,g);
+ box(1.96,.11,1.18,bodyMat,0,1.12,-1.62,g);box(1.96,.12,.76,bodyMat,0,1.12,1.83,g);
+ // windshield frame, side windows and rear window
+ box(1.78,.055,.07,chrome,0,1.83,-1.08,g);box(1.78,.055,.07,chrome,0,1.83,1.03,g);
+ for(let x of [-.88,.88]){box(.055,.65,.07,chrome,x,1.52,-.04,g);box(.045,.58,.06,bodyDark,x,1.5,.03,g)}
+ // grille, chrome trim, bumper
+ box(1.18,.38,.07,dark,0,.83,-2.36,g);for(let x=-.5;x<=.5;x+=.12)box(.035,.31,.035,chrome,x,.83,-2.4,g);
+ box(2.16,.13,.17,chrome,0,.58,-2.38,g);box(2.16,.13,.17,chrome,0,.58,2.38,g);
+ for(let x of [-.76,.76]){cyl(.235,.235,.1,lamp,x,.91,-2.4,g,32).rotation.x=Math.PI/2;box(.32,.08,.08,chrome,x,.91,-2.42,g);box(.32,.27,.08,tail,x,.9,2.38,g)}
+ // mirrors, handles, door seams and side trim
+ for(let x of [-1.04,1.04]){box(.13,.13,.2,chrome,x,1.45,-.75,g);box(.18,.12,.24,glass,x*1.04,1.47,-.72,g);for(let z of [-.58,.7]){box(.014,.64,.018,bodyDark,x,1.15,z,g);box(.045,.035,.18,chrome,x*1.01,1.36,z+.1,g)}box(.025,.06,2.9,chrome,x,1.02,.02,g)}
+ // wheels with detailed alloy spokes and arches
+ const wheels=[];
+ for(let x of [-1.08,1.08])for(let z of [-1.48,1.48]){
+  const pivot=new THREE.Group();pivot.position.set(x,.48,z);g.add(pivot);
+  const tire=new THREE.Mesh(new THREE.CylinderGeometry(.43,.43,.25,32),rubber);tire.rotation.z=Math.PI/2;pivot.add(tire);
+  const rim=new THREE.Mesh(new THREE.CylinderGeometry(.27,.27,.265,32),chrome);rim.rotation.z=Math.PI/2;pivot.add(rim);
+  for(let a=0;a<10;a++){let ang=a*Math.PI/5;let spoke=box(.035,.34,.045,chrome,0,Math.sin(ang)*.15,Math.cos(ang)*.15,pivot);spoke.rotation.x=ang}
+  cyl(.09,.09,.28,dark,0,0,0,pivot,20).rotation.z=Math.PI/2;wheels.push(pivot);
+  const arch=new THREE.Mesh(new THREE.TorusGeometry(.48,.055,8,32,Math.PI),bodyDark);arch.position.set(x,.55,z);arch.rotation.z=Math.PI;g.add(arch);
+ }
+ // plates, wipers, snow accents
+ box(.68,.18,.035,mat(0xf4f5ef),0,.62,-2.45,g);box(.68,.18,.035,mat(0xf4f5ef),0,.62,2.45,g);
+ box(1.72,.025,.75,snowShade,0,1.96,-.02,g);box(1.72,.018,.5,snowShade,0,1.19,-1.55,g);
+ box(1.52,.025,.045,dark,0,1.23,-1.1,g);
+ g.userData.wheels=wheels;return g
+}
+const player=makePlayer();scene.add(player);
+// Same-direction traffic only
+function makeTraffic(color,type){
+ const g=new THREE.Group(),paint=mat(color,.3,.32);
+ if(type==='van'){box(1.9,1.45,4.3,paint,0,1.05,0,g);box(1.72,.65,1.5,glass,0,1.7,-.8,g)}
+ else{box(1.85,.58,4.1,paint,0,.72,0,g);box(1.67,.58,1.9,glass,0,1.22,.05,g);box(1.75,.1,1.95,paint,0,1.54,.05,g)}
+ box(1.98,.13,.12,chrome,0,.48,-2.08,g);
+ for(let x of [-.62,.62]){box(.35,.22,.08,lamp,x,.83,-2.1,g);box(.34,.22,.08,tail,x,.83,2.1,g)}
+ for(let x of [-.93,.93])for(let z of [-1.3,1.3]){const w=new THREE.Mesh(new THREE.CylinderGeometry(.31,.31,.2,20),rubber);w.rotation.z=Math.PI/2;w.position.set(x,.35,z);g.add(w)}
+ return g
+}
+const colors=[0xe8edf0,0x252a31,0xb7c0c8,0x9e2630,0x294e76,0xd4c8ad,0x315a48,0x777b83];
+const traffic=[];for(let i=0;i<18;i++){let car=makeTraffic(colors[i%colors.length],i%6===5?'van':'sedan');scene.add(car);traffic.push({car,z:0,x:0,v:30+Math.random()*48})}
+const lanes=[-3,3];
+function place(t,initial=false){t.z=initial?-(75+Math.random()*340):-(190+Math.random()*330);t.x=lanes[Math.random()*lanes.length|0];t.v=30+Math.random()*55;t.car.position.set(t.x,0,t.z)}
+traffic.forEach(t=>place(t,true));
+// Controls: handbrake is independent of normal brake
+const K={l:0,r:0,g:0,b:0,h:0};
+document.querySelectorAll('.b').forEach(el=>{const k=el.dataset.k;const down=e=>{e.preventDefault();K[k]=1;el.classList.add('on')};const up=e=>{if(e)e.preventDefault();K[k]=0;el.classList.remove('on')};el.addEventListener('pointerdown',e=>{try{el.setPointerCapture(e.pointerId)}catch(_){};down(e)});['pointerup','pointercancel','lostpointercapture'].forEach(n=>el.addEventListener(n,up))});
+const keymap={ArrowLeft:'l',a:'l',ArrowRight:'r',d:'r',ArrowUp:'g',w:'g',ArrowDown:'b',s:'b',' ':'h',Space:'h'};
+addEventListener('keydown',e=>{if(keymap[e.key]&&!e.repeat){K[keymap[e.key]]=1;e.preventDefault()}});
+addEventListener('keyup',e=>{if(keymap[e.key]){K[keymap[e.key]]=0;e.preventDefault()}});
+addEventListener('blur',()=>Object.keys(K).forEach(k=>K[k]=0));
+// Engine sound, skids and crash thump synthesized locally
+let audio=null,engineOsc=null,engineGain=null,engineFilter=null,soundOn=true;
+function startAudio(){if(!soundOn)return;try{const AC=window.AudioContext||window.webkitAudioContext;if(!AC)return;if(!audio){audio=new AC();engineOsc=audio.createOscillator();engineOsc.type='sawtooth';engineFilter=audio.createBiquadFilter();engineFilter.type='lowpass';engineFilter.frequency.value=220;engineGain=audio.createGain();engineGain.gain.value=.0001;engineOsc.connect(engineFilter);engineFilter.connect(engineGain);engineGain.connect(audio.destination);engineOsc.start()}audio.resume()}catch(e){}}
+function updateEngine(){if(!audio||!engineOsc)return;const now=audio.currentTime,rpm=580+speed*24+(K.g?260:0);engineOsc.frequency.setTargetAtTime(rpm/8,now,.08);engineFilter.frequency.setTargetAtTime(170+speed*4+(K.g?180:0),now,.1);engineGain.gain.setTargetAtTime(soundOn&&state==='play'?.045+Math.min(speed/180,.035):.0001,now,.12)}
+function beep(freq,duration,volume){if(!audio||!soundOn)return;const o=audio.createOscillator(),v=audio.createGain();o.type='triangle';o.frequency.value=freq;v.gain.setValueAtTime(volume,audio.currentTime);v.gain.exponentialRampToValueAtTime(.001,audio.currentTime+duration);o.connect(v);v.connect(audio.destination);o.start();o.stop(audio.currentTime+duration)}
+$('sound').onclick=()=>{soundOn=!soundOn;$('sound').textContent=soundOn?'🔊 Звук: ВКЛ':'🔇 Звук: ВЫКЛ';if(soundOn)startAudio();else updateEngine()};
+// Game loop
+let state='menu',speed=0,x=0,vx=0,dist=0,best=0,last=performance.now(),yaw=0,drift=0,crashFlash=0;
+try{best=+localStorage.getItem('mkad_winter_best')||0}catch(e){}$('bs').textContent=best.toFixed(1);
+function begin(){startAudio();speed=0;x=0;vx=0;yaw=0;drift=0;dist=0;traffic.forEach(t=>place(t,true));state='play';$('ov').style.display='none'}
+$('go').onclick=begin;
+function crash(){if(state!=='play')return;state='over';beep(90,.55,.18);const km=dist/1000;if(km>best){best=km;try{localStorage.setItem('mkad_winter_best',best)}catch(e){}}$('ov').innerHTML='<h1>🚧 ДТП!</h1><p>Ты проехал '+km.toFixed(1)+' км. Рекорд: '+best.toFixed(1)+' км. Попробуй ещё раз — зимняя трасса ждёт!</p><button id="go">ПОПРОБОВАТЬ ЕЩЁ</button><div class="hint">Следи за потоком и аккуратно перестраивайся.</div>';$('ov').style.display='flex';$('go').onclick=begin}
+function frame(now){
+ const dt=Math.min(.04,(now-last)/1000);last=now;
+ if(state==='play'){
+  if(K.g)speed+=(32*(1-speed/180)+5)*dt;else speed-=(2+speed*.018)*dt;
+  if(K.b)speed-=105*dt;
+  speed=Math.max(0,Math.min(178,speed));
+  const steer=K.r-K.l,hand=K.h&&speed>22;
+  if(hand){drift=Math.min(1,drift+dt*3.2);vx+=(steer*(5.8+speed*.075)-vx)*Math.min(1,dt*2.4);yaw+=(steer*.9-yaw)*Math.min(1,dt*2.2);speed=Math.max(0,speed-8*dt)}
+  else{drift=Math.max(0,drift-dt*2.5);vx+=(steer*(3.1+speed*.05)-vx)*Math.min(1,dt*(drift>0?3.5:7));yaw+=(steer*.32-yaw)*Math.min(1,dt*5)}
+  x=THREE.MathUtils.clamp(x+vx*dt,-4.75,4.75);
+  const travel=speed/3.6*dt;dist+=travel;
+  moving.forEach(o=>{o.o.position.z+=travel;if(o.o.position.z>28)o.o.position.z-=o.len});
+  traffic.forEach(t=>{t.z+=(speed-t.v)/3.6*dt;if(t.z>34||t.z<-520)place(t);t.car.position.z=t.z;
+   if(Math.abs(t.x-x)<1.72&&Math.abs(t.z-2.2)<4.35)crash()});
+  $('drift').style.opacity=hand&&Math.abs(vx)>.35?'1':'0';
+  if(hand&&Math.abs(vx)>.5&&Math.random()<.22){/* snowy tire haze represented by a brief skid sparkle */ }
+  updateEngine();
+ }
+ player.position.set(x+vx*.10,.02,6.3);player.rotation.y=-vx*.035-yaw*.24;player.rotation.z=-vx*.018-yaw*.08;
+ player.userData.wheels.forEach((w,i)=>{if(i<2)w.rotation.y=THREE.MathUtils.clamp(vx*.04,-.35,.35)});
+ camera.position.set(x*.68+vx*.08,4.35,13.4);camera.lookAt(x*.42,1.12,-17);
+ const p=flakes.geometry.attributes.position.array;
+ for(let i=0;i<flakeCount;i++){p[i*3+1]-=(state==='play'?3+speed*.015:2)*dt;p[i*3+2]+=(state==='play'?speed*.55:5)*dt;if(p[i*3+1]<0){p[i*3+1]=34;p[i*3]=(Math.random()-.5)*75}if(p[i*3+2]>15)p[i*3+2]=-180}
+ flakes.geometry.attributes.position.needsUpdate=true;
+ $('sp').textContent=Math.round(speed);$('km').textContent=(dist/1000).toFixed(1);$('bs').textContent=best.toFixed(1);
+ renderer.render(scene,camera);requestAnimationFrame(frame)
+}
+requestAnimationFrame(frame);
+window.addEventListener('error',()=>{if($('ov')){$('ov').style.display='flex';$('ov').innerHTML='<h1>Не удалось запустить игру</h1><p>Проверь интернет и обнови страницу.</p><button onclick="location.reload()">ПЕРЕЗАГРУЗИТЬ</button>'}});
+})();
+}).catch(() => {
+  const ov = document.getElementById("ov");
+  ov.style.display = "flex";
+  ov.innerHTML = "<h1>Не загрузилась графика</h1><p>Для игры нужен интернет, чтобы загрузить графический движок. Открой страницу GitHub Pages и обнови её.</p><button onclick='location.reload()'>ПОВТОРИТЬ</button>";
+});
+</script>
+</body></html>
